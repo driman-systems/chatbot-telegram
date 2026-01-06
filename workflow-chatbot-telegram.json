@@ -1,0 +1,312 @@
+{
+  "name": "Bot Previsão do Tempo",
+  "nodes": [
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "58254b0c-b3d1-44e1-9ea8-f1ce1a54120d",
+              "leftValue": "={{ $json.cod }}",
+              "rightValue": 200,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -336,
+        -32
+      ],
+      "id": "e0cf77b6-828a-4fbf-b453-d8adbc490942",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Formata mensagem').item.json.chat_id }}",
+        "text": "={{ $json.message }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        80,
+        -128
+      ],
+      "id": "3a6a514b-5076-4c0b-bd37-c8e3c0636068",
+      "name": "Mensagem de sucesso",
+      "webhookId": "9438d699-6acb-4d62-a0fb-ba3bf02f7c0f",
+      "credentials": {
+        "telegramApi": {
+          "id": "4SPJiUHN2Rk5Lpbp",
+          "name": "Bot Previsão"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Dados').item.json.chat_id }}",
+        "text": "❌ Cidade não encontrada. Use o formato Cidade,UF (ex.: São Paulo,SP).",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -128,
+        64
+      ],
+      "id": "cbb83a2a-0ed6-4f1e-a2b4-2e7ba2eabacb",
+      "name": "Mensagem de erro",
+      "webhookId": "33f9b958-0679-46c8-862b-ed83c891e02a",
+      "credentials": {
+        "telegramApi": {
+          "id": "4SPJiUHN2Rk5Lpbp",
+          "name": "Bot Previsão"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -912,
+        -32
+      ],
+      "id": "72368912-ea2d-4f3a-a200-c9fdfdc1b6e7",
+      "name": "Recebe cidade",
+      "webhookId": "98ca96b2-05d0-4321-ad7c-fc20896a1a40",
+      "credentials": {
+        "telegramApi": {
+          "id": "4SPJiUHN2Rk5Lpbp",
+          "name": "Bot Previsão"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2bb6eb44-6bfe-4a4e-a9fa-c338273b9d32",
+              "name": "queue",
+              "value": "={{ $json.message.text }}",
+              "type": "string"
+            },
+            {
+              "id": "82b53200-245c-4da6-bc82-67a92b3d19f0",
+              "name": "chat_id",
+              "value": "={{ $json.message.chat.id }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -768,
+        -32
+      ],
+      "id": "8698e5c0-93f2-43e0-9bad-0cd8f22a304f",
+      "name": "Dados"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(item => {\n  const raw = (item.json.queue || '').trim();\n\n  const queue = raw\n    .toLowerCase()                  // tudo minúsculo\n    .replace(/\\s+/g, ' ')           // remove espaços duplicados\n    .replace(/\\s*,\\s*/g, ',');      // remove espaço antes/depois da vírgula\n\n  return {\n    json: {\n      ...item.json,\n      queue\n    }\n  };\n});\n\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -624,
+        -32
+      ],
+      "id": "43b9c5db-7f55-4351-b6f9-f7729a7705da",
+      "name": "Formata mensagem"
+    },
+    {
+      "parameters": {
+        "url": "https://api.openweathermap.org/data/2.5/weather",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $json.queue }},br"
+            },
+            {
+              "name": "units",
+              "value": "metric"
+            },
+            {
+              "name": "lang",
+              "value": "pt_br"
+            },
+            {
+              "name": "appid",
+              "value": "={{$env.OPENWEATHER_API_KEY}}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -480,
+        -32
+      ],
+      "id": "24a5f103-c5c8-409a-91df-1b2978a71c6e",
+      "name": "Weather",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map((item) => {\n  // O seu retorno vem como array com 1 objeto.\n  // No n8n, o item.json pode já ser o objeto \"clima\".\n  // Mas se ele estiver como array, tratamos também.\n  const data = Array.isArray(item.json) ? item.json[0] : item.json;\n\n  const city = data.name || 'Cidade';\n  const country = data.sys?.country || 'BR';\n\n  const temp = data.main?.temp;\n  const feels = data.main?.feels_like;\n  const tempMin = data.main?.temp_min;\n  const tempMax = data.main?.temp_max;\n  const humidity = data.main?.humidity;\n  const windSpeed = data.wind?.speed;\n  const clouds = data.clouds?.all;\n\n  const weatherMain = data.weather?.[0]?.main || '';\n  const weatherDesc = data.weather?.[0]?.description || '';\n  const iconCode = data.weather?.[0]?.icon || '';\n\n  // Arredondamentos\n  const r = (v) => (typeof v === 'number' ? Math.round(v) : v);\n\n  // Função para escolher emoji com base no \"main\" e no \"icon\"\n  function pickEmoji(main, icon) {\n    const isNight = icon?.endsWith('n');\n    const m = (main || '').toLowerCase();\n\n    if (m.includes('thunderstorm')) return '⛈️';\n    if (m.includes('drizzle')) return '🌦️';\n    if (m.includes('rain')) return '🌧️';\n    if (m.includes('snow')) return '❄️';\n    if (m.includes('mist') || m.includes('fog') || m.includes('haze') || m.includes('smoke')) return '🌫️';\n    if (m.includes('clouds')) return isNight ? '☁️🌙' : '⛅';\n    if (m.includes('clear')) return isNight ? '🌙' : '☀️';\n\n    // fallback baseado no icon (se existir)\n    if (icon === '01d') return '☀️';\n    if (icon === '01n') return '🌙';\n    if (['02d','02n','03d','03n','04d','04n'].includes(icon)) return '⛅';\n    if (['09d','09n','10d','10n'].includes(icon)) return '🌧️';\n    if (['11d','11n'].includes(icon)) return '⛈️';\n    if (['13d','13n'].includes(icon)) return '❄️';\n    if (['50d','50n'].includes(icon)) return '🌫️';\n\n    return '🌡️';\n  }\n\n  // Frase amigável sobre chuva / condição\n  function conditionHint(main, desc) {\n    const m = (main || '').toLowerCase();\n    const d = (desc || '').toLowerCase();\n\n    if (m.includes('rain') || d.includes('chuva')) return 'Há chances de chuva — leve um guarda-chuva.';\n    if (m.includes('drizzle') || d.includes('garoa')) return 'Está com garoa — pode molhar um pouco.';\n    if (m.includes('thunderstorm') || d.includes('trovoada')) return 'Tempo instável com trovoadas — cuidado ao sair.';\n    if (m.includes('snow') || d.includes('neve')) return 'Neve no momento — mantenha-se bem agasalhado.';\n    if (m.includes('mist') || m.includes('fog') || d.includes('névoa') || d.includes('neblina')) return 'Visibilidade pode estar reduzida — atenção no trânsito.';\n    if (m.includes('clear')) return 'Céu limpo — ótimo para atividades ao ar livre.';\n    if (m.includes('clouds')) return 'Céu com nuvens — clima mais ameno.';\n    return 'Condição climática estável no momento.';\n  }\n\n  const emoji = pickEmoji(weatherMain, iconCode);\n  const hint = conditionHint(weatherMain, weatherDesc);\n\n  // Monta texto final\n  const lines = [];\n\n  lines.push(`${emoji} *Clima agora em ${city}/${country}*`);\n  if (weatherDesc) lines.push(`• Condição: *${weatherDesc}*`);\n\n  if (typeof temp === 'number') {\n    lines.push(`• Temperatura: *${r(temp)}°C* (sensação *${r(feels)}°C*)`);\n  }\n\n  if (typeof tempMin === 'number' && typeof tempMax === 'number') {\n    lines.push(`• Mín/Máx: *${r(tempMin)}°C* / *${r(tempMax)}°C*`);\n  }\n\n  // Extras (somente se existirem)\n  if (typeof humidity === 'number') lines.push(`• Umidade: *${humidity}%*`);\n  if (typeof windSpeed === 'number') lines.push(`• Vento: *${windSpeed} m/s*`);\n  if (typeof clouds === 'number') lines.push(`• Nuvens: *${clouds}%*`);\n\n  lines.push('');\n  lines.push(`📝 ${hint}`);\n\n  const message = lines.join('\\n');\n\n  return {\n    json: {\n      ...item.json,\n      message\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -128,
+        -128
+      ],
+      "id": "8435469b-bad9-42ee-8822-0654ad086c32",
+      "name": "Cria mensagem"
+    }
+  ],
+  "pinData": {
+    "Recebe cidade": [
+      {
+        "json": {
+          "update_id": 860383514,
+          "message": {
+            "message_id": 3,
+            "from": {
+              "id": 1952166570,
+              "is_bot": false,
+              "first_name": "Ander Silva",
+              "username": "anderstrak",
+              "language_code": "pt-br"
+            },
+            "chat": {
+              "id": 1952166570,
+              "first_name": "Ander Silva",
+              "username": "anderstrak",
+              "type": "private"
+            },
+            "date": 1767650123,
+            "text": "Canela, RS"
+          }
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      }
+    ]
+  },
+  "connections": {
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Cria mensagem",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mensagem de erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recebe cidade": {
+      "main": [
+        [
+          {
+            "node": "Dados",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dados": {
+      "main": [
+        [
+          {
+            "node": "Formata mensagem",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formata mensagem": {
+      "main": [
+        [
+          {
+            "node": "Weather",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weather": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cria mensagem": {
+      "main": [
+        [
+          {
+            "node": "Mensagem de sucesso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "5f5ced37-dd76-486f-8828-8970661a5a93",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "3b10cf5b60d5be7991254505663f7fb79a59b3f3bd454d86d372cec705119034"
+  },
+  "id": "DW9DsBTZzlO8rwxH",
+  "tags": []
+}
